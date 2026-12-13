@@ -238,7 +238,7 @@ function layout() {
     const panelH = clamp(H * 0.175, 108, 200);
     L.panel = { x: pad, y: L.topH + pad * 0.3, w: W - pad * 2, h: panelH };
     const palH = clamp(H * 0.115, 76, 110);
-    const availH = H - L.topH - panelH - palH - pad * 3.2;
+    const availH = H - L.topH - panelH - palH - pad * 3.2 - 30;   // the voice credit keeps the bottom line
     const side = Math.max(120, Math.min(W - pad * 2, availH));
     L.grid = { x: (W - side) / 2, y: L.panel.y + panelH + pad * 0.6, side };
     L.pal = { x: pad, y: L.grid.y + side + pad * 0.7, w: W - pad * 2, h: palH };
@@ -607,7 +607,7 @@ function drawSpel() {
   }
 }
 
-function drawChip(m, got, n, x, y, rowH) {
+function drawChip(m, got, n, x, y, rowH, utanRutor) {
   const iconS = Math.min(rowH * 0.92, 40);
   drawBlock(x, y - iconS / 2, iconS, m);
   const fs = clamp(rowH * 0.60, 12, 22);
@@ -615,6 +615,7 @@ function drawChip(m, got, n, x, y, rowH) {
   // små rutor som visar hur många som är kvar – lättare att se än siffran
   const sq = Math.min(11, rowH * 0.26);
   const sx = x + iconS + 8 + mw(n + '/' + n, fs) + 12;
+  if (utanRutor) return x + iconS + 8 + mw(n + '/' + n, fs);
   for (let k = 0; k < n && k < 8; k++) {
     rr(sx + k * (sq + 4), y - sq / 2, sq, sq, 2.5);
     ctx.fillStyle = k < got ? MATS[m].bas : 'rgba(74,63,57,.13)';
@@ -655,9 +656,14 @@ function drawPanel(rec) {
       const tx = box.x + side + 16;
       text(rec.namn.toUpperCase(), tx, p.y + 22, clamp(p.h * 0.10, 12, 18), COL.ink, 'left');
       const rowH = Math.min(p.h * 0.17, 30);
+      // on a narrow phone the little squares would run out of the panel: then only the numbers
+      const iconS = Math.min(rowH * 0.92, 40), fs = clamp(rowH * 0.60, 12, 22), sq = Math.min(11, rowH * 0.26);
+      let bredd = 0;
+      mats.forEach(m => { const n = rec.req[m]; bredd += iconS + 8 + mw(n + '/' + n, fs) + 12 + Math.min(n, 8) * (sq + 4) + 22; });
+      const utanRutor = tx + bredd - 22 > p.x + p.w - 10;
       let x = tx;
       mats.forEach(m => {
-        x = drawChip(m, Math.min(placed[m] || 0, rec.req[m]), rec.req[m], x, p.y + p.h * 0.52, rowH) + 22;
+        x = drawChip(m, Math.min(placed[m] || 0, rec.req[m]), rec.req[m], x, p.y + p.h * 0.52, rowH, utanRutor) + 22;
       });
     }
   }
@@ -705,15 +711,19 @@ function drawBubble() {
   const fs = clamp(Math.min(W, H) * 0.030, 12, 18);
   const tw = mw(b.text, fs) + 34;
   const kx = L.kotten.x + L.kotten.s * 0.9, ky = L.topH + 6;
-  const x = clamp(kx, 8, W - tw - 8), y = ky;
+  /* in portrait the panel's title sits right under the top bar: the bubble goes on the plate's empty top row instead */
+  const x = L.landscape ? clamp(kx, 8, W - tw - 8) : (W - tw) / 2;
+  const y = L.landscape ? ky : L.grid.y + 10;
   ctx.save();
   ctx.globalAlpha = a;
   rr(x, y, tw, fs * 2.1, fs * 0.9);
   ctx.fillStyle = 'rgba(255,250,243,.97)'; ctx.fill();
   ctx.strokeStyle = 'rgba(74,63,57,.15)'; ctx.lineWidth = 2; ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(x + 18, y); ctx.lineTo(x + 30, y - fs * 0.7); ctx.lineTo(x + 42, y);
-  ctx.closePath(); ctx.fillStyle = 'rgba(255,250,243,.97)'; ctx.fill();
+  if (L.landscape) {
+    ctx.beginPath();
+    ctx.moveTo(x + 18, y); ctx.lineTo(x + 30, y - fs * 0.7); ctx.lineTo(x + 42, y);
+    ctx.closePath(); ctx.fillStyle = 'rgba(255,250,243,.97)'; ctx.fill();
+  }
   text(b.text, x + tw / 2, y + fs * 1.05, fs, COL.ink, 'center', 'bold');
   ctx.restore();
 }
